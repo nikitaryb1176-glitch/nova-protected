@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer"><title>Закрытый прототип</title>
+<style>*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f3f6fb;color:#182844;font:16px/1.5 system-ui,-apple-system,Segoe UI,sans-serif;padding:24px}.card{width:100%;max-width:430px;border:1px solid #dfe5ef;border-radius:20px;background:white;padding:36px;box-shadow:0 12px 40px #1939640b}.lock{display:grid;place-items:center;width:52px;height:52px;background:#eaf0ff;border-radius:14px;color:#2459c4;margin-bottom:24px}h1{font-size:27px;line-height:1.2;margin:0 0 12px;letter-spacing:-.7px}p{color:#67758c;margin:0 0 28px}label{display:block;font-weight:600;margin-bottom:8px}.input{display:flex;align-items:center;border:1px solid #c9d3e2;border-radius:9px;overflow:hidden}.input:focus-within{outline:3px solid #dce8ff;border-color:#2459c4}input{font:inherit;min-width:0;width:100%;padding:13px 14px;border:0;outline:0;background:transparent}button{font:inherit;cursor:pointer}.show{border:0;background:transparent;color:#486080;padding:13px;font-size:14px}.submit{display:block;width:100%;padding:13px;background:#2459c4;color:white;font-weight:650;border:0;border-radius:9px;margin-top:20px}.submit:disabled{opacity:.65;cursor:wait}.error{font-size:14px;color:#b42828;margin:14px 0 0}.note{font-size:13px;color:#7a879b;margin:24px 0 0}button:focus-visible{outline:3px solid #8cb4ff;outline-offset:3px}noscript{color:#a22626}</style></head>
+<body><main class="card"><div class="lock" aria-hidden="true"><svg width="27" height="27" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/></svg></div><h1>Закрытый прототип</h1><p>Для входа нужен пароль.</p><form id="unlock"><label for="password">Пароль</label><div class="input"><input id="password" name="password" type="password" autocomplete="current-password" required aria-describedby="error"><button class="show" id="show" type="button" aria-pressed="false">Показать</button></div><button class="submit" id="submit" type="submit">Открыть прототип</button><div class="error" id="error" role="alert" hidden></div></form><p class="note">Аккаунт ChatGPT не нужен.</p><noscript>Для открытия прототипа включите JavaScript.</noscript></main>
+<script>(()=>{
+  const form=document.querySelector('#unlock'),input=document.querySelector('#password'),error=document.querySelector('#error'),submit=document.querySelector('#submit'),show=document.querySelector('#show');
+  const bytes=b64=>Uint8Array.from(atob(b64),c=>c.charCodeAt(0));
+  show.addEventListener('click',()=>{const visible=input.type==='password';input.type=visible?'text':'password';show.textContent=visible?'Скрыть':'Показать';show.setAttribute('aria-pressed',String(visible));input.focus({preventScroll:true});});
+  form.addEventListener('submit',async e=>{
+    e.preventDefault();if(!input.value||submit.disabled)return;error.hidden=true;submit.disabled=true;submit.textContent='Открываю…';
+    let pass=input.value;let html;
+    try{
+      if(!crypto.subtle||typeof DecompressionStream==='undefined')throw new Error('browser');
+      const response=await fetch('./vault.json',{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'});if(!response.ok)throw new Error('network');
+      const v=await response.json();if(v.version!==1||v.iterations!==600000)throw new Error('version');
+      const material=await crypto.subtle.importKey('raw',new TextEncoder().encode(pass),'PBKDF2',false,['deriveKey']);pass='';
+      const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:bytes(v.salt),iterations:v.iterations,hash:'SHA-256'},material,{name:'AES-GCM',length:256},false,['decrypt']);
+      let plaintext;try{plaintext=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes(v.iv),additionalData:new TextEncoder().encode('nova-protected-v1'),tagLength:128},key,bytes(v.ciphertext));}catch{throw new Error('password');}
+      html=await new Response(new Blob([plaintext]).stream().pipeThrough(new DecompressionStream('gzip'))).text();input.value='';
+    }catch(err){
+      input.value='';error.textContent=err.message==='password'?'Неверный пароль. Попробуйте ещё раз.':err.message==='browser'?'Откройте ссылку в актуальном Chrome, Edge, Firefox или Safari.':'Не удалось открыть прототип. Обновите страницу и попробуйте ещё раз.';error.hidden=false;submit.disabled=false;submit.textContent='Открыть прототип';input.focus({preventScroll:true});return;
+    }
+    document.open();document.write(html);document.close();
+  });
+})();</script></body></html>
